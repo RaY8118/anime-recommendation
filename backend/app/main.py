@@ -78,7 +78,17 @@ app.include_router(chatbot.router, prefix="/v1/animes", tags=["chatbot"])
 app.include_router(ping.router, prefix="/v1/ping", tags=["ping"])
 app.include_router(watchlist.router, prefix="/v1/watchlist", tags=["watchlist"])
 
-logger = logging.getLogger("uvicorn.access")
+# Never log custom messages through "uvicorn.access": its AccessFormatter
+# expects the 5-tuple (client_addr, method, full_path, http_version, status)
+# that uvicorn itself passes, so any other log call raises ValueError while
+# formatting. Use a dedicated logger with a plain formatter instead.
+logger = logging.getLogger("app.requests")
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    logger.addHandler(_handler)
+logger.propagate = False
 
 app.add_middleware(
     CORSMiddleware,
