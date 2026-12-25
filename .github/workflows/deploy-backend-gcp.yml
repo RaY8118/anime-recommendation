@@ -5,6 +5,10 @@ on:
     branches: [master]
     paths:
       - "backend/**"
+  pull_request:
+    branches: [master]
+    paths:
+      - "backend/**"
   workflow_dispatch:
 
 env:
@@ -13,9 +17,20 @@ env:
   SERVICE_NAME: anime-recommendations-backend
   REPOSITORY: anime-recommendations
 
+concurrency:
+  group: backend-production-deploy
+  cancel-in-progress: false
+
 jobs:
+  test:
+    name: Tests
+    uses: ./.github/workflows/test.yml
+    secrets: inherit
+
   deploy:
-    if: false # Disabled — use deploy-backend.yml instead
+    name: Deploy
+    needs: test
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
 
     permissions:
@@ -24,15 +39,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Google Auth
-        uses: "google-github-actions/auth@v2"
+        uses: google-github-actions/auth@v3
         with:
           credentials_json: "${{ secrets.GCP_SA_KEY }}"
 
       - name: Set up Cloud SDK
-        uses: "google-github-actions/setup-gcloud@v2"
+        uses: google-github-actions/setup-gcloud@v3
 
       - name: Configure Docker
         run: |
@@ -41,18 +56,18 @@ jobs:
       - name: Build & Push Docker image
         run: |
           IMAGE_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
-          docker build -t $IMAGE_TAG ./backend
-          docker push $IMAGE_TAG
-          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
+          docker build -t "$IMAGE_TAG" ./backend
+          docker push "$IMAGE_TAG"
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
 
       - name: Deploy to Cloud Run
         id: deploy
-        uses: "google-github-actions/deploy-cloudrun@v2"
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.REGION }}
           image: ${{ env.IMAGE_TAG }}
-          flags: "--allow-unauthenticated --port 8000"
+          flags: "--allow-unauthenticated --port 8000 --min-instances 0 --max-instances 1 --memory 1Gi --cpu-boost"
           env_vars: |
             ENV=PRODUCTION
             MONGODB_URI=${{ secrets.MONGODB_URI }}
@@ -60,7 +75,7 @@ jobs:
             AUTH0_API_AUDIENCE=${{ secrets.AUTH0_API_AUDIENCE }}
             GOOGLE_API_KEY=${{ secrets.GEMINI_API_KEY }}
             OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}
-            ALLOWED_ORIGINS=${{ secrets.ALLOWED_ORIGINS }}
+            ALLOWED_ORIGINS="${{ secrets.ALLOWED_ORIGINS }}"
 
       - name: Show Output
-        run: echo ${{ steps.deploy.outputs.url }}
+        run: echo "${{ steps.deploy.outputs.url }}"
