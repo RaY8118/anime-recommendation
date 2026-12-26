@@ -18,9 +18,9 @@ for path in (GRPC_STUB_DIR, BACKEND_DIR):
 # connection is made by these tests.
 os.environ.setdefault("MONGODB_URI", "mongodb://localhost:27017")
 
-# Importing app.core.qdrant opens a Qdrant connection, creates collections and
-# indexes, and calls the embedding API. CI has no Qdrant/OpenRouter config, so
-# stub those modules *before* any test imports app.main or the gRPC modules.
+# app.core.qdrant/embeddings are lazy now (no import-time network/model work),
+# but stub them anyway so tests that exercise those paths never touch real
+# services and can monkeypatch predictable getters.
 import app.core  # noqa: E402
 
 
@@ -32,7 +32,12 @@ def _stub(name: str, **attributes: object) -> None:
     setattr(app.core, name.rsplit(".", 1)[-1], module)
 
 
-_stub("app.core.embeddings", embeddings=object())
+_stub(
+    "app.core.embeddings",
+    embeddings=object(),
+    get_embeddings=lambda: object(),
+    generate_embeddings=lambda *args, **kwargs: None,
+)
 _stub(
     "app.core.qdrant",
     client=object(),
@@ -40,4 +45,6 @@ _stub(
     vector_db=object(),
     COLLECTION_NAME="anime",
     BATCH_SIZE=200,
+    get_qdrant_client=lambda: object(),
+    get_vector_db=lambda: object(),
 )

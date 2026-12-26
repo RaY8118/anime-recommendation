@@ -1,10 +1,9 @@
 from typing import Any
 
-from app.core.qdrant import BATCH_SIZE, vector_db
-from langchain_core.documents import Document
 
+def anime_to_document(anime: dict[str, Any]):
+    from langchain_core.documents import Document
 
-def anime_to_document(anime: dict[str, Any]) -> Document:
     title = anime.get("title") or {}
     romaji = title.get("romaji") or ""
     english = title.get("english") or ""
@@ -40,11 +39,14 @@ def anime_to_document(anime: dict[str, Any]) -> Document:
 
 
 async def generate_anime_embeddings(db, force: bool = False):
+    from app.core.qdrant import BATCH_SIZE, get_vector_db
+
+    vector_db = get_vector_db()
     collection = db.new_animes
     cursor = collection.find({}, batch_size=200)
     collection_name = vector_db.collection_name
 
-    batch: list[Document] = []
+    batch: list = []
     batch_ids: list[int] = []
     processed = 0
     failed = 0

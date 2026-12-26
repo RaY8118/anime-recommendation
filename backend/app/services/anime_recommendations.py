@@ -1,12 +1,11 @@
-from app.core.qdrant import client, embeddings
+from fastapi import HTTPException
+from motor.motor_asyncio import AsyncIOMotorDatabase
+
 from app.core.sfw import (
     apply_sfw_mongo_filter,
     is_adult_content,
     merge_sfw_qdrant_filter,
 )
-from fastapi import HTTPException
-from motor.motor_asyncio import AsyncIOMotorDatabase
-from qdrant_client.http.models import FieldCondition, Filter, MatchValue
 
 
 async def _get_animes_by_ids(
@@ -32,6 +31,10 @@ async def _get_animes_by_ids(
 async def retrieve_by_name(
     query: str, db: AsyncIOMotorDatabase, top_k: int = 5, sfw: bool = True
 ) -> list[dict]:
+    from qdrant_client.http.models import FieldCondition, Filter, MatchValue
+
+    from app.core.qdrant import get_qdrant_client
+
     anime_collection = db.new_animes
 
     anime = await anime_collection.find_one(
@@ -54,6 +57,7 @@ async def retrieve_by_name(
     if not anime_id:
         raise HTTPException(status_code=404, detail="Anime not found")
 
+    client = get_qdrant_client()
     points = client.retrieve(
         collection_name="anime",
         ids=[anime_id],
@@ -101,6 +105,10 @@ async def retrieve_by_name(
 async def retrieve_by_genre(
     query: str, db: AsyncIOMotorDatabase, top_k: int = 5, sfw: bool = True
 ) -> list[dict]:
+    from qdrant_client.http.models import FieldCondition, Filter, MatchValue
+
+    from app.core.qdrant import get_qdrant_client
+
     genres = [
         genre.strip().title() for genre in (query or "").split(",") if genre.strip()
     ]
@@ -118,6 +126,7 @@ async def retrieve_by_genre(
         ]
     )
 
+    client = get_qdrant_client()
     points, _ = client.scroll(
         collection_name="anime",
         scroll_filter=merge_sfw_qdrant_filter(genre_filter, sfw),
@@ -145,13 +154,17 @@ async def retrieve_by_genre(
 async def retrieve_by_description(
     query: str, db: AsyncIOMotorDatabase, top_k: int = 5, sfw: bool = True
 ) -> list[dict]:
+    from app.core.embeddings import get_embeddings
+    from app.core.qdrant import get_qdrant_client
+
     description = (query or "").strip()
 
     if not description:
         return []
 
-    user_embeddings = embeddings.embed_query(description)
+    user_embeddings = get_embeddings().embed_query(description)
 
+    client = get_qdrant_client()
     points = client.query_points(
         collection_name="anime",
         query=user_embeddings,

@@ -163,7 +163,7 @@ The fetcher auto-loads `.env` from `./.env`, `../.env`, or `backend/.env`. The o
 .
 ├── README.md
 ├── GEMINI.md
-├── .github/workflows/        # CI/CD: reusable test.yml gate, Docker Hub+Render, Cloudflare Pages, disabled GCP
+├── .github/workflows/        # CI/CD: reusable test.yml gate, backend deploy to GCP Cloud Run, frontend to Cloudflare Pages
 ├── backend/
 │   ├── Dockerfile            # Gunicorn+Uvicorn, uv-based build
 │   ├── .dockerignore
@@ -200,9 +200,9 @@ The fetcher auto-loads `.env` from `./.env`, `../.env`, or `backend/.env`. The o
 
 ## 🚀 Deployment
 
-- **Backend**: Built as Docker image (`ray8118/anime-recommendations:latest`) via GitHub Actions (`deploy-backend.yml`) and deployed to **Render** using a deploy hook. A disabled GCP Cloud Run workflow exists as an alternative.
+- **Backend**: Built as Docker image (`ray8118/anime-recommendations:latest` and `${GITHUB_SHA::7}`) and pushed to Docker Hub via GitHub Actions (`deploy-backend-gcp.yml`), then deployed to **GCP Cloud Run** (`docker.io/ray8118/anime-recommendations:${GITHUB_SHA::7}`).
 - **Frontend**: Built with Bun (`bun run build`) in CI (`deploy-frontend.yml`) and deployed to **Cloudflare Pages** (`project-name: nekorec`), outputting `frontend/dist/`.
-- **Test gate**: Both deploy workflows call the reusable `.github/workflows/test.yml` and their deploy jobs have `needs: test`, so a failed check stops the deploy before the Docker push (`backend`) or Cloudflare publish (`frontend`). Pull requests run the tests only; deploys happen on `master` only. Keep Render/Cloudflare git-push auto-deploy **disabled** so the Actions workflows are the only deploy path.
+- **Test gate**: Both deploy workflows call the reusable `.github/workflows/test.yml` and their deploy jobs have `needs: test`, so a failed check stops the deploy before the Docker push/deploy (`backend`) or Cloudflare publish (`frontend`). Pull requests run the tests only; deploys happen on `master` only. Keep Cloudflare git-push auto-deploy **disabled** so the Actions workflow is the only deploy path.
 
 ## 🧪 Tests
 

@@ -1,7 +1,8 @@
-import asyncio
+from __future__ import annotations
 
-from app.core.embeddings import embeddings
-from app.core.qdrant import COLLECTION_NAME, client
+import asyncio
+from typing import TYPE_CHECKING
+
 from app.core.sfw import merge_sfw_qdrant_filter
 from app.services.anime_recommendations import _get_animes_by_ids
 from app.services.chatbot.config import (
@@ -16,7 +17,9 @@ from langchain_core.documents import Document
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_openrouter import ChatOpenRouter
 from motor.motor_asyncio import AsyncIOMotorDatabase
-from qdrant_client.http.models import FieldCondition, Filter, MatchValue, Range
+
+if TYPE_CHECKING:
+    from qdrant_client.http.models import Filter
 
 
 async def extract_query(
@@ -44,6 +47,8 @@ async def extract_query(
 
 
 def build_qdrant_filter(anime_query: AnimeQuery) -> Filter | None:
+    from qdrant_client.http.models import FieldCondition, Filter, MatchValue, Range
+
     must = []
 
     if anime_query.genres:
@@ -106,8 +111,10 @@ def build_qdrant_filter(anime_query: AnimeQuery) -> Filter | None:
 def _query_qdrant(
     query_embedding: list[float], filters: Filter | None, limit: int
 ) -> list:
+    from app.core.qdrant import COLLECTION_NAME, get_qdrant_client
+
     try:
-        results = client.query_points(
+        results = get_qdrant_client().query_points(
             collection_name=COLLECTION_NAME,
             query=query_embedding,
             query_filter=filters,
@@ -129,12 +136,14 @@ async def retrieve_anime_context(
     candidates: int = RETRIEVAL_CANDIDATES,
     sfw: bool = True,
 ) -> list[Document]:
+    from app.core.embeddings import get_embeddings
+
     text = (query or "").strip()
     if not text:
         return []
 
     try:
-        query_embedding = await asyncio.to_thread(embeddings.embed_query, text)
+        query_embedding = await asyncio.to_thread(get_embeddings().embed_query, text)
     except Exception as exc:
         print(f"Embedding generation failed: {exc}")
         return []

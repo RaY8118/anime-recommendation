@@ -1,8 +1,11 @@
 """Helpers for hiding adult content when SFW mode is enabled."""
 
-from typing import Any
+from __future__ import annotations
 
-from qdrant_client.http.models import FieldCondition, Filter, MatchValue
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from qdrant_client.http.models import Filter
 
 ADULT_GENRES = ("Hentai", "Ecchi")
 _ADULT_GENRES_LOWER = {genre.lower() for genre in ADULT_GENRES}
@@ -30,6 +33,8 @@ def merge_sfw_qdrant_filter(filters: Filter | None, sfw: bool = True) -> Filter 
     """Add the SFW exclusions to an existing Qdrant filter."""
     if not sfw:
         return filters
+
+    from qdrant_client.http.models import FieldCondition, Filter, MatchValue
 
     sfw_clause = [
         FieldCondition(key="metadata.genres", match=MatchValue(value=genre))

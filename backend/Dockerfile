@@ -15,5 +15,5 @@ RUN uv sync --locked
 # Expose port
 EXPOSE 8000
 
-# Run using uv binary
-CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run uvicorn directly from the venv (avoids uv startup overhead on cold start)
+CMD ["/app/.venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

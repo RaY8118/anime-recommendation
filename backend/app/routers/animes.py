@@ -14,7 +14,6 @@ from app.schemas.animes import (
     GenresResponse,
 )
 from app.schemas.common import MessageResponse
-from app.services.embeddings.generate import generate_anime_embeddings
 
 router = APIRouter()
 
@@ -252,6 +251,8 @@ async def create_embeddings(
     force: bool = False,
     db: AsyncIOMotorDatabase = Depends(get_database),
 ):
+    from app.services.embeddings.generate import generate_anime_embeddings
+
     result = await generate_anime_embeddings(db, force=force)
 
     return {"message": "Embedding generation completed", **result}

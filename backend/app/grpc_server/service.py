@@ -15,9 +15,7 @@ from dataclasses import dataclass, field
 from pymongo import ReplaceOne
 
 from app.core.deps import DB_NAME, get_mongo_client
-from app.core.qdrant import vector_db
 from app.schemas.animes import Anime
-from app.services.embeddings.generate import anime_to_document
 
 logger = logging.getLogger(__name__)
 
@@ -77,10 +75,14 @@ async def _embed(documents: list[dict], result: IngestResult) -> int:
     persisted — a Qdrant failure is recoverable via force-reindex, while the
     reverse order could embed data Mongo never saw.
     """
+    from app.core.qdrant import get_vector_db
+    from app.services.embeddings.generate import anime_to_document
+
     batch_ids = [doc["id"] for doc in documents]
     batch = [anime_to_document(doc) for doc in documents]
 
     try:
+        vector_db = get_vector_db()
         await asyncio.to_thread(vector_db.add_documents, documents=batch, ids=batch_ids)
         return len(batch)
     except Exception as exc:
